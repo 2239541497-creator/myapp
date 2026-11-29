@@ -13,28 +13,34 @@ jobs:
 
       - name: 解压并搭好目录
         run: |
-          ZIP=$(ls *.zip | head -1)
-          echo "使用 $ZIP"
+          set -e
+          ZIP=$(find . -maxdepth 1 -name '*.zip' -type f | head -1)
+          echo "ZIP=$ZIP"
+          test -n "$ZIP"
           mkdir -p www
+          rm -rf _src
           unzip -oq "$ZIP" -d _src
-          if [ -f _src/index.html ]; then SRC=_src; \
-          else SRC=$(find _src -mindepth 1 -maxdepth 1 -type d | head -1); fi
+          SRC=$(dirname "$(find _src -name index.html -type f | head -1)")
+          echo "SRC=$SRC"
+          test -n "$SRC"
           cp -r "$SRC"/. www/
           rm -rf _src "$ZIP"
-          test -f www/index.html || (echo "缺少 index.html" && exit 1)
+          test -f www/index.html
           printf '%s\n' '{"name":"my-html-app","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"^7.6.0","@capacitor/android":"^7.6.0"},"devDependencies":{"@capacitor/cli":"^7.6.0"}}' > package.json
-          printf '%s\n' '{"appId":"com.me.myhtml","appName":"我的网页","webDir":"www"}' > capacitor.config.json
+          printf '%s\n' '{"appId":"com.me.myhtml","appName":"MyHtml","webDir":"www"}' > capacitor.config.json
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
 
-      - run: npm install
+      - name: 接受 Android 许可
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - run: npm install --no-audit --no-fund
 
       - name: 生成安卓工程并同步网页
         run: |
@@ -55,5 +61,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: 我的网页 #${{ github.run_number }}
+          name: "我的网页 #${{ github.run_number }}"
           files: android/app/build/outputs/apk/debug/app-debug.apk
+
